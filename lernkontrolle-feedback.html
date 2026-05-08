@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lernkontrolle – Feedback</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f4f0; min-height: 100vh; display: flex; align-items: flex-start; justify-content: center; padding: 2rem 1rem; }
+  #app { width: 100%; max-width: 680px; }
+  h1 { font-size: 22px; font-weight: 500; color: #1a1a18; margin-bottom: 0.25rem; }
+  .subtitle { font-size: 14px; color: #888780; margin-bottom: 1.5rem; }
+  .progress-wrap { background: #d3d1c7; border-radius: 4px; height: 6px; margin-bottom: 0.75rem; }
+  .progress-fill { background: #185fa5; height: 6px; border-radius: 4px; transition: width 0.3s; }
+  .score-badge { font-size: 13px; color: #888780; margin-bottom: 1rem; }
+  .q-card { background: #fff; border: 1px solid #e8e6e0; border-radius: 12px; padding: 1.5rem; margin-bottom: 1rem; }
+  .q-num { font-size: 12px; color: #b4b2a9; margin-bottom: 6px; }
+  .q-text { font-size: 16px; font-weight: 500; color: #1a1a18; margin-bottom: 1.25rem; line-height: 1.55; }
+  .options { display: flex; flex-direction: column; gap: 8px; }
+  .opt-btn { background: #f5f4f0; border: 1px solid #d3d1c7; border-radius: 8px; padding: 11px 14px; font-size: 14px; color: #2c2c2a; cursor: pointer; text-align: left; transition: border-color 0.15s, background 0.15s; line-height: 1.45; }
+  .opt-btn:hover:not(:disabled) { border-color: #888780; background: #eceae4; }
+  .opt-btn.correct { background: #eaf3de; border-color: #3b6d11; color: #27500a; }
+  .opt-btn.wrong { background: #fcebeb; border-color: #a32d2d; color: #791f1f; }
+  .opt-btn.reveal { background: #eaf3de; border-color: #3b6d11; color: #27500a; opacity: 0.6; }
+  .opt-btn:disabled { cursor: default; }
+  .feedback-note { font-size: 13px; margin-top: 12px; padding: 10px 14px; border-radius: 8px; line-height: 1.55; }
+  .feedback-note.ok { border-left: 3px solid #3b6d11; color: #27500a; background: #eaf3de; }
+  .feedback-note.nok { border-left: 3px solid #a32d2d; color: #791f1f; background: #fcebeb; }
+  .nav-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 0.5rem; }
+  .nav-btn { background: #fff; border: 1px solid #d3d1c7; border-radius: 8px; padding: 10px 22px; font-size: 14px; color: #2c2c2a; cursor: pointer; transition: background 0.15s; }
+  .nav-btn:hover:not(:disabled) { background: #f5f4f0; }
+  .nav-btn:disabled { opacity: 0.35; cursor: default; }
+  .result-card { background: #fff; border: 1px solid #e8e6e0; border-radius: 12px; padding: 2.5rem 2rem; text-align: center; }
+  .result-score { font-size: 56px; font-weight: 500; color: #1a1a18; line-height: 1; }
+  .result-pct { font-size: 18px; color: #888780; margin: 0.5rem 0 1rem; }
+  .result-msg { font-size: 15px; color: #5f5e5a; margin-bottom: 2rem; }
+  .restart-btn { background: #fff; border: 1px solid #d3d1c7; border-radius: 8px; padding: 11px 28px; font-size: 14px; color: #2c2c2a; cursor: pointer; }
+  .restart-btn:hover { background: #f5f4f0; }
+</style>
+</head>
+<body>
+<div id="app">
+  <h1>Lernkontrolle – Feedback</h1>
+  <p class="subtitle">k2 Frontalunterricht mit Medien vorbereiten und durchführen</p>
+  <div class="progress-wrap"><div class="progress-fill" id="prog" style="width:10%"></div></div>
+  <div class="score-badge" id="score-badge"></div>
+  <div id="q-area"></div>
+  <div class="nav-row">
+    <button class="nav-btn" id="prev-btn" onclick="nav(-1)">← Zurück</button>
+    <button class="nav-btn" id="next-btn" onclick="nav(1)">Weiter →</button>
+    <button class="nav-btn" id="finish-btn" onclick="showResult()" style="display:none">Auswertung anzeigen</button>
+  </div>
+</div>
+
+<script>
+const qs = [
+  {
+    q: "Was ist die Kerndefinition von Feedback?",
+    opts: ["Eine Beurteilung der Leistung durch Vorgesetzte","Jemandem mitzuteilen, wie jemand wahrgenommen wurde und welche Wirkung es hatte","Eine einseitige Kritik an Schwächen","Ein formelles Gespräch am Jahresende"],
+    a: 1,
+    ex: "Feedback bedeutet wörtlich «füttern – zurück»: Es teilt einer Person mit, wie sie wahrgenommen wurde und welche Wirkung ihr Verhalten hatte."
+  },
+  {
+    q: "Welche zwei Aspekte kann konstruktives Feedback beleuchten?",
+    opts: ["Nur positive Aspekte","Nur negative Aspekte","Positive und negative Aspekte, wobei negative konstruktiv formuliert werden","Ausschliesslich Verbesserungsvorschläge"],
+    a: 2,
+    ex: "Feedback darf positive und negative Aspekte ansprechen. Negative Aspekte sollen dabei konstruktiv und lösungsorientiert formuliert werden."
+  },
+  {
+    q: "Was beschreibt die Sandwich-Methode?",
+    opts: ["Kritik – Lob – Kritik","Lob – Kritik – Lob","Lob – Lob – Kritik","Kritik – Kritik – Lob"],
+    a: 1,
+    ex: "Bei der Sandwich-Methode wird kritisches Feedback zwischen zwei positive Aussagen eingebettet: Positiv → Kritik → Positiv."
+  },
+  {
+    q: "Welche drei Komponenten hat die WWW-Methode (3-W-Methode)?",
+    opts: ["Wahrheit, Wille, Wunsch","Wahrnehmung, Wirkung, Wunsch","Worte, Wert, Wirkung","Wahrnehmung, Wissen, Wille"],
+    a: 1,
+    ex: "Die 3-W-Methode strukturiert Feedback in: Wahrnehmung (Was habe ich gesehen?), Wirkung (Wie hat es auf mich gewirkt?), Wunsch (Was könnte besser sein?)."
+  },
+  {
+    q: "Was fragt man beim «Daumen» in der Fünf-Finger-Methode?",
+    opts: ["Was kann verbessert werden?","Was nehme ich mit?","Was war super?","Was kam zu kurz?"],
+    a: 2,
+    ex: "In der Fünf-Finger-Methode steht der Daumen für: «Was war super?» – also die klare Stärke des Gehörten oder Gesehenen."
+  },
+  {
+    q: "Was bedeutet ICH-Form im Feedback?",
+    opts: ["Das Feedback wird schriftlich verfasst","Man spricht aus eigener Perspektive, z.B. «Ich finde, dass du frei gesprochen hast»","Man spricht im Namen der Gruppe","Man adressiert den Vorgesetzten direkt"],
+    a: 1,
+    ex: "ICH-Form heisst: Feedback aus der eigenen Perspektive formulieren, nicht verallgemeinern. Beispiel: «Ich finde, dass du frei gesprochen hast.»"
+  },
+  {
+    q: "Wofür steht das «O» im OBAMA-Turm?",
+    opts: ["Offenheit","Beobachtung (Observer)","Ordnung","Orientierung"],
+    a: 1,
+    ex: "O = Observer/Beobachtung: Das Verhalten wird sachlich und objektiv beschrieben, ohne Interpretation oder Wertung."
+  },
+  {
+    q: "Welche vier Ziele verfolgt der OBAMA-Turm?",
+    opts: ["Kritik vermeiden, Harmonie sichern, Probleme ignorieren, Beziehungen stärken","Kritik respektvoll formulieren, Konflikte reduzieren, Klarheit schaffen, Lösungen entwickeln","Feedback dokumentieren, Vorwürfe formulieren, Konsequenzen ziehen, Urteile fällen","Informieren, Bewerten, Sanktionieren, Archivieren"],
+    a: 1,
+    ex: "Der OBAMA-Turm zielt auf: Kritik respektvoll formulieren · Konflikte reduzieren · Klarheit schaffen · Lösungen entwickeln."
+  },
+  {
+    q: "Was ist die Blitz-Licht-Methode?",
+    opts: ["Jede Person notiert ihr Feedback schriftlich","Jede Person sagt einen Satz: «Was nehme ich mit?»","Feedback wird anonym abgegeben","Der Kursleiter fasst zusammen, was er beobachtet hat"],
+    a: 1,
+    ex: "Bei der Blitz-Licht-Methode sagt jede Person einen einzigen Satz darüber, was sie mitnimmt – schnell, fokussiert, ohne Diskussion."
+  },
+  {
+    q: "In welcher Reihenfolge werden Feedbackbögen nach einer Präsentation eingesetzt?",
+    opts: ["Kursleitung → Teilnehmende → Selbsteinschätzung","Selbsteinschätzung → Teilnehmende → Kursleitung","Feedbackbogen ausfüllen → Notizen machen → Selbsteinschätzung → Feedback Teilnehmende → Feedback Kursleitung → Bögen erhalten","Bögen erhalten → Kursleitung → Teilnehmende"],
+    a: 2,
+    ex: "Der korrekte Ablauf: 1. Feedbackbogen vervollständigen · 2. Präsentierende machen Notizen · 3. Selbsteinschätzung · 4. Feedback der Teilnehmenden · 5. Feedback der Kursleitung · 6. Präsentierende erhalten die Bögen."
+  }
+];
+
+let cur = 0;
+let answers = new Array(qs.length).fill(null);
+
+function render() {
+  const q = qs[cur];
+  const answered = answers[cur] !== null;
+  document.getElementById('prog').style.width = ((cur+1)/qs.length*100)+'%';
+  document.getElementById('score-badge').textContent = 'Frage '+(cur+1)+' von '+qs.length;
+  document.getElementById('prev-btn').disabled = cur === 0;
+  document.getElementById('next-btn').style.display = cur < qs.length-1 ? 'inline-block' : 'none';
+  document.getElementById('finish-btn').style.display = cur === qs.length-1 ? 'inline-block' : 'none';
+
+  let optsHtml = q.opts.map((o,i) => {
+    let cls = 'opt-btn';
+    if(answered) {
+      if(i === q.a) cls += ' correct';
+      else if(i === answers[cur]) cls += ' wrong';
+      else cls += ' reveal';
+    }
+    return '<button class="'+cls+'" onclick="answer('+i+')" '+(answered?'disabled':'')+'>'+o+'</button>';
+  }).join('');
+
+  let noteHtml = '';
+  if(answered) {
+    const ok = answers[cur] === q.a;
+    noteHtml = '<div class="feedback-note '+(ok?'ok':'nok')+'">'+(ok?'✓ Richtig. ':'✗ Nicht ganz. ')+q.ex+'</div>';
+  }
+
+  document.getElementById('q-area').innerHTML =
+    '<div class="q-card">' +
+      '<div class="q-num">Frage '+(cur+1)+'</div>' +
+      '<div class="q-text">'+q.q+'</div>' +
+      '<div class="options">'+optsHtml+'</div>' +
+      noteHtml +
+    '</div>';
+}
+
+function answer(i) {
+  if(answers[cur] !== null) return;
+  answers[cur] = i;
+  render();
+}
+
+function nav(dir) {
+  cur = Math.max(0, Math.min(qs.length-1, cur+dir));
+  render();
+}
+
+function showResult() {
+  const score = answers.filter((a,i) => a === qs[i].a).length;
+  const pct = Math.round(score/qs.length*100);
+  let msg = pct >= 80 ? 'Sehr gut – du hast den Stoff sicher verstanden.' : pct >= 60 ? 'Gut – noch ein paar Lücken zu schliessen.' : 'Wiederhole den Stoff zur Sicherheit noch einmal.';
+  document.getElementById('q-area').innerHTML =
+    '<div class="result-card">' +
+      '<div class="result-score">'+score+'/'+qs.length+'</div>' +
+      '<div class="result-pct">'+pct+'% richtig</div>' +
+      '<div class="result-msg">'+msg+'</div>' +
+      '<button class="restart-btn" onclick="restart()">Nochmals versuchen</button>' +
+    '</div>';
+  document.getElementById('prev-btn').style.display = 'none';
+  document.getElementById('next-btn').style.display = 'none';
+  document.getElementById('finish-btn').style.display = 'none';
+}
+
+function restart() {
+  cur = 0;
+  answers = new Array(qs.length).fill(null);
+  document.getElementById('prev-btn').style.display = 'inline-block';
+  document.getElementById('next-btn').style.display = 'inline-block';
+  render();
+}
+
+render();
+</script>
+</body>
+</html>
